@@ -1,0 +1,63 @@
+OUTLINE SINGKAT (m1 - m10)
+==========================
+
+m1.txt   Persiapan Tuning (MySQL + Java)
+   ├── DDL 10 tabel
+   ├── Buat database DBMS1
+   ├── Java generator data (tableGen)
+   └── Tahap percobaan: generate, ubah, hitung waktu, tuning
+
+m2.txt   Schema Tuning (PostgreSQL + DBeaver)
+   ├── Koneksi DBeaver
+   ├── Buat skema perpustakaan + tabel + data
+   ├── Splitting: horizontal (per tahun), vertikal (pisah kolom)
+   └── Denormalisasi: kolom redundan, kolom turunan
+
+m3.txt   Index Tuning (MySQL, XAMPP, phpMyAdmin)
+   ├── Instalasi XAMPP
+   ├── Tabel Employees + data
+   ├── Buat indeks, pakai indeks (WHERE, ORDER BY)
+   ├── Bandingkan waktu, JOIN, hapus indeks
+   └── EXPLAIN untuk analisis
+
+m4.txt   Query Processing (PostgreSQL + DBeaver)
+   ├── Tabel rumah_sakit (pasien, dokter, rawat_inap)
+   ├── Seleksi: tanpa indeks vs dengan indeks
+   └── Join: nested loop vs sort-merge
+
+m5.py    Transaksi KRS (Python sqlite3)
+   ├── Commit (sukses)
+   ├── Rollback (kuota penuh)
+   ├── Savepoint
+   └── Autocommit vs manual
+
+m6.py    Concurrency Control (Python sqlite3)
+   ├── Lost update
+   └── Dirty read
+
+m7.py    Backup & Recovery (Python sqlite3)
+   ├── Full backup (conn.backup)
+   ├── Logical backup (.sql)
+   ├── Restore setelah human error
+   ├── WAL + checkpoint
+   └── Crash recovery
+
+m8.py    Spatial-Temporal: hotspot kebakaran (GeoPandas)
+   ├── Peta di atas basemap
+   ├── Filter tanggal
+   ├── Spatial join ke provinsi
+   ├── Streak (hotspot berturut-turut)
+   └── Peta per-waktu + animasi GIF
+
+m9.py    Image Storage (MySQL + h5py)
+   ├── Simpan gambar sebagai BLOB
+   ├── Simpan path gambar
+   └── Simpan gambar ke HDF5 (termasuk struktur folder)
+
+m10.txt  Graph Database (Neo4j, materi tambahan dari WA)
+   ├── Buat node & relasi
+   ├── Ambil semua data
+   ├── Teman dari teman
+   └── Minat yang sama
+
+Catatan: m5, m6, m7, m8 punya soal latihan (belum diisi).

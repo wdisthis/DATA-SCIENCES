@@ -1,0 +1,6 @@
+SELECT * FROM mahasiswa WHERE jurusan = 'Teknik Informatika';
+SELECT * FROM produk WHERE harga > 50000;
+SELECT * FROM mahasiswa WHERE nama LIKE '%Budi%';
+SELECT * FROM produk WHERE kategori = 'Elektronik' AND stok > 0;
+SELECT * FROM mahasiswa WHERE kota = 'Bandar Lampung' OR kota = 'Metro';
+SELECT * FROM transaksi WHERE tanggal BETWEEN '2026-01-01' AND '2026-01-31';

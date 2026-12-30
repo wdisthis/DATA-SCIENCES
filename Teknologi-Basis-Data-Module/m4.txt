@@ -1,0 +1,387 @@
+==============================================================
+MODUL 4 - QUERY PROCESSING
+SD3203 - Teknologi Basis Data
+Program Studi Sains Data, Fakultas Sains, Institut Teknologi Sumatera (2025)
+==============================================================
+
+DBMS     : PostgreSQL
+Aplikasi : DBeaver
+Skema    : rumah_sakit (data sederhana berupa data rumah sakit)
+
+
+--------------------------------------------------------------
+1. TUJUAN PRAKTIKUM
+--------------------------------------------------------------
+a. Memahami konsep dasar eksekusi kueri dalam basis data.
+b. Mampu menerapkan beberapa metode pengambilan data yang digunakan
+   dalam basis data.
+
+
+--------------------------------------------------------------
+2. KONSEP DASAR (RINGKAS)
+--------------------------------------------------------------
+2.1 Query processing adalah proses sistem basis data untuk menerjemahkan
+    dan mengeksekusi kueri agar menghasilkan output yang sesuai. Tahapan:
+    a) Parsing      : memeriksa sintaks dan semantik kueri.
+    b) Translation  : menerjemahkan kueri ke representasi internal
+                      (relasi dan operasi).
+    c) Optimization : memilih strategi eksekusi paling efisien, misalnya
+                      algoritma join, penggunaan indeks, atau full scan.
+    d) Execution    : menjalankan kueri yang sudah dioptimasi.
+
+    Skema: query -> parser and translator -> relational-algebra expression
+    -> optimizer (dibantu statistics about data) -> execution plan ->
+    evaluation engine (membaca data) -> query output.
+
+2.2 Operasi seleksi (lambang sigma) mengambil subset baris sesuai kondisi.
+    Metode:
+    - Linear search : memeriksa setiap baris satu per satu.
+    - Index search  : menggunakan indeks jika kolom pada kondisi memiliki
+                      indeks.
+
+2.3 Operasi join (lambang bowtie) menggabungkan data dari dua tabel
+    berdasarkan hubungan antar kolom (foreign key). Metode:
+    - Nested loop join      : setiap baris tabel pertama (outer)
+                              dibandingkan dengan setiap baris tabel
+                              kedua (inner), brute force.
+    - Sort-merge join       : kedua tabel diurutkan lalu digabungkan.
+    - Hash join             : menggunakan hash table untuk mencocokkan data.
+    - Index nested loop join: menggunakan indeks untuk mencari pasangan
+                              data.
+
+
+--------------------------------------------------------------
+3. DATABASE
+--------------------------------------------------------------
+
+3.1 Koneksi PostgreSQL ke DBeaver
+Prasyarat: PostgreSQL dan DBeaver sudah terinstal, dan PostgreSQL
+sudah berjalan.
+
+Langkah:
+  1) Buka aplikasi DBeaver.
+  2) Klik Database > New Database Connection.
+  3) Pilih PostgreSQL, lalu klik Next.
+  4) Isi Password dengan password yang sama saat instalasi PostgreSQL.
+     Pada tab PostgreSQL, centang semua pilihan yang ada.
+     Klik Test Connection untuk menguji koneksi.
+     Jika berhasil, klik Finish.
+
+Pengaturan pada gambar modul (default): Host localhost, Port 5432,
+Database postgres, Username postgres.
+
+
+3.2 Pembuatan skema dan tabel
+
+--- Langkah 1: Buat skema baru ---
+  1) Klik kanan pada Schemas.
+  2) Pilih Create New Schema.
+  3) Beri nama skema: rumah_sakit
+  4) Skema rumah_sakit akan muncul di bawah Schemas.
+
+[Catatan: gambar 4 pada modul masih menampilkan skema "perpustakaan"
+dari modul sebelumnya. Teks modul dan gambar 6 menggunakan rumah_sakit.]
+
+--- Langkah 2: Buka SQL Editor ---
+  1) Klik kanan pada rumah_sakit.
+  2) Pilih SQL Editor > Open SQL script > New Script.
+  3) Jendela editor SQL akan terbuka.
+
+[Catatan: teks modul tertulis "klik kanan pada klinik". Yang dimaksud
+adalah skema rumah_sakit.]
+
+Pastikan editor dibuka dari skema rumah_sakit agar tabel dibuat di
+dalam skema tersebut.
+
+--- Langkah 3: Buat tabel pasien ---
+Tulis kueri berikut pada editor, lalu blok dan klik Execute.
+(Pembuatan tabel secara manual juga dapat dilakukan dengan klik kanan
+pada Table > Create New Table.)
+
+CREATE TABLE pasien (
+    id SERIAL PRIMARY KEY,
+    nama VARCHAR(50) NOT NULL,
+    umur INT CHECK (umur > 0),
+    alamat VARCHAR(100),
+    jenis_kelamin VARCHAR(1) CHECK (jenis_kelamin IN ('L', 'P')) NOT NULL
+);
+
+--- Langkah 4: Buat tabel dokter dan rawat_inap ---
+Kueri dapat ditulis di editor baru atau di bawah kueri sebelumnya.
+Blok kueri, lalu klik Execute. Urutan wajib: dokter dibuat sebelum
+rawat_inap karena rawat_inap mereferensi tabel dokter dan pasien.
+
+CREATE TABLE dokter (
+    id SERIAL PRIMARY KEY,
+    nama VARCHAR(50) NOT NULL,
+    spesialis VARCHAR(50) NOT NULL,
+    pengalaman_tahun INT CHECK (pengalaman_tahun >= 0)
+);
+
+CREATE TABLE rawat_inap (
+    id SERIAL PRIMARY KEY,
+    pasien_id INT,
+    dokter_id INT,
+    kamar VARCHAR(10),
+    tanggal_masuk DATE,
+    tanggal_keluar DATE,
+    FOREIGN KEY (pasien_id) REFERENCES pasien(id),
+    FOREIGN KEY (dokter_id) REFERENCES dokter(id)
+);
+
+--- Langkah 5: Periksa tabel ---
+Jika tabel berhasil dibuat, nama tabel dokter, pasien, dan rawat_inap
+akan muncul di bawah rumah_sakit > Tables. Jika belum muncul, klik
+kanan pada Schema atau Tables lalu pilih Refresh (F5).
+
+--- Langkah 6: Isi data (INSERT) ---
+Urutan wajib: pasien dan dokter lebih dulu, lalu rawat_inap.
+Data dapat dilihat dengan memilih tab Data saat nama tabel diklik di
+bagian kiri. Jika data belum muncul, lakukan Refresh pada tiap tabel.
+
+[PERINGATAN: kueri INSERT pasien pada modul mencantumkan kolom
+id_dokter, tetapi tabel pasien yang dibuat pada Langkah 3 TIDAK
+memiliki kolom id_dokter. Kueri ini akan gagal. Kueri disalin
+apa adanya; lihat catatan terpisah pada bagian 5.]
+
+INSERT INTO pasien (nama, umur, alamat, jenis_kelamin, id_dokter) VALUES
+('Adit', 25, 'Jakarta', 'L', 5),
+('Budi', 40, 'Bandung', 'L', 3),
+('Citra', 30, 'Surabaya', 'P', 3),
+('Dewi', 22, 'Yogyakarta', 'P', 1),
+('Eka', 35, 'Medan', 'L', 1),
+('Faisal', 28, 'Palembang', 'L', 2),
+('Gita', 29, 'Semarang', 'P', 2),
+('Hadi', 50, 'Makassar', 'L', 2),
+('Indah', 32, 'Malang', 'P', 4),
+('Joko', 27, 'Bali', 'L', 1),
+('Kirana', 45, 'Solo', 'P', 2),
+('Lukman', 38, 'Pontianak', 'L', 2),
+('Maya', 26, 'Pekanbaru', 'P', 4),
+('Nina', 31, 'Mataram', 'P', 4),
+('Oscar', 48, 'Balikpapan', 'L', 1),
+('Putri', 34, 'Padang', 'P', 1),
+('Qori', 23, 'Bogor', 'L', 3),
+('Rudi', 39, 'Denpasar', 'L', 3),
+('Santi', 29, 'Aceh', 'P', 5),
+('Tina', 37, 'Banjarmasin', 'P', 5),
+('Umar', 33, 'Cirebon', 'L', 2),
+('Vina', 27, 'Manado', 'P', 2),
+('Wawan', 44, 'Jambi', 'L', 2),
+('Xenia', 30, 'Bengkulu', 'P', 3),
+('Yusuf', 36, 'Palangkaraya', 'L', 1),
+('Zahra', 28, 'Kupang', 'P', 1),
+('Alya', 41, 'Batam', 'P', 3),
+('Bambang', 50, 'Surakarta', 'L', 4),
+('Cindy', 24, 'Maluku', 'P', 5),
+('Dimas', 33, 'Tangerang', 'L', 5);
+
+INSERT INTO dokter (nama, spesialis, pengalaman_tahun) VALUES
+('Dr. Andi', 'Kardiologi', 15),
+('Dr. Budi', 'Ortopedi', 10),
+('Dr. Cindy', 'Pediatri', 8),
+('Dr. Dimas', 'Bedah Umum', 12),
+('Dr. Erika', 'Neurologi', 11);
+
+INSERT INTO rawat_inap (pasien_id, dokter_id, kamar, tanggal_masuk, tanggal_keluar) VALUES
+(1, 1, 'A101', '2024-03-10', '2024-03-15'),
+(2, 2, 'B202', '2024-03-12', NULL),
+(3, 3, 'C303', '2024-03-14', '2024-03-20'),
+(4, 4, 'D404', '2024-03-15', '2024-03-18'),
+(5, 5, 'E505', '2024-03-17', NULL),
+(6, 1, 'A102', '2024-03-18', '2024-03-22'),
+(7, 2, 'B203', '2024-03-20', NULL),
+(8, 3, 'C304', '2024-03-22', NULL),
+(9, 4, 'D405', '2024-03-23', '2024-03-27'),
+(10, 5, 'E506', '2024-03-25', NULL);
+
+
+--------------------------------------------------------------
+4. QUERY PROCESSING
+--------------------------------------------------------------
+
+4.1 OPERASI SELEKSI
+
+4.1.1 Seleksi sederhana (tanpa indeks)
+Seleksi sederhana menampilkan pasien dengan umur lebih dari 30 tahun.
+Dapat dipindai satu per satu (linear).
+
+SELECT * FROM pasien WHERE umur > 30;
+
+Untuk melihat bagaimana kueri dieksekusi, gunakan EXPLAIN ANALYZE:
+
+EXPLAIN ANALYZE SELECT * FROM pasien WHERE umur > 30;
+
+Hasil berupa query plan yang berisi metode eksekusi dan waktu
+eksekusi. Pada modul (gambar 7), metode yang digunakan adalah
+Seq Scan on pasien, dengan Filter (umur > 30), Rows Removed by Filter:
+13, Planning Time 0.063 ms, dan Execution Time 0.032 ms.
+
+4.1.2 Seleksi menggunakan indeks
+
+--- Langkah 1: Buat indeks pada kolom umur ---
+CREATE INDEX indx_umur ON pasien(umur);
+
+--- Langkah 2: Paksa PostgreSQL menggunakan indeks ---
+Karena data kecil, PostgreSQL cenderung memakai Seq Scan. Untuk
+mencoba indeks, nonaktifkan seqscan:
+
+SET enable_seqscan = OFF;
+
+--- Langkah 3: Jalankan seleksi dengan indeks ---
+EXPLAIN ANALYZE SELECT * FROM pasien WHERE umur > 30;
+
+Pada modul (gambar 8), metode yang digunakan adalah Bitmap Heap Scan
+on pasien dengan Bitmap Index Scan on indx_umur dan Index Cond
+(umur > 30). Planning Time 0.093 ms dan Execution Time 0.024 ms.
+
+--- Langkah 4: Aktifkan kembali seqscan ---
+Sebelum praktikum berikutnya, aktifkan kembali seqscan:
+
+SET enable_seqscan = ON;
+
+[Catatan: modul hanya menyebut "aktifkan kembali seqscan dengan
+mengaturnya menjadi ON". Perintah SET enable_seqscan = ON; disusun dari
+instruksi tersebut.]
+
+Catatan dari modul: pada data kecil, selisih waktu antara seleksi
+sederhana dan seleksi dengan indeks cukup signifikan. Indeks tetap
+dipakai, tetapi jumlah baris yang cocok terlalu banyak sehingga kueri
+tetap membaca banyak baris dan cost menjadi lebih besar. Pemilihan
+metode harus disesuaikan dengan kebutuhan dan bentuk data.
+
+[PERHATIAN: teks modul menyatakan waktu eksekusi dengan indeks "lebih
+lama". Namun gambar 7 (tanpa indeks) mencatat 0.032 ms, sedangkan
+gambar 8 (dengan indeks) mencatat 0.024 ms. Lihat catatan terpisah.]
+
+
+4.2 OPERASI JOIN
+Join menggabungkan data pasien dan dokter berdasarkan kolom id_dokter.
+Pada praktikum ini dibandingkan dua metode: nested loop join dan
+sort-merge join.
+
+4.2.1 Nested loop join
+
+--- Langkah 1: Nonaktifkan hash join dan merge join ---
+Karena data kecil dan ingin mencoba nested loop join, nonaktifkan
+hash join serta merge join:
+
+SET enable_hashjoin = OFF;
+SET enable_mergejoin = OFF;
+
+--- Langkah 2: Jalankan analisis nested loop join ---
+EXPLAIN ANALYZE
+SELECT pasien.nama AS Nama_Pasien, dokter.nama AS Nama_Dokter, dokter.spesiali[...]
+FROM pasien
+JOIN dokter ON pasien.id_dokter = dokter.id;
+
+[PERHATIAN: baris SELECT pada modul terpotong setelah "dokter.spesiali".
+Kolom lanjutan tidak terbaca. Lengkapi sesuai kebutuhan, misalnya
+dengan dokter.spesialis, setelah dipastikan dengan dosen. Kueri ini juga
+bergantung pada kolom pasien.id_dokter yang tidak ada pada tabel pasien
+versi modul.]
+
+Pada nested loop join, PostgreSQL membaca tabel pasien terlebih dahulu
+(outer table). Untuk setiap pasien, PostgreSQL mencari kecocokan pada
+tabel dokter berdasarkan id_dokter (inner table). Karena jumlah pasien
+lebih banyak dari dokter, proses ini diulang berkali-kali.
+
+Hasil pada modul (gambar 9): Nested Loop, Seq Scan on pasien (rows=30),
+Index Scan using dokter_pkey on dokter dengan Index Cond (id =
+pasien.id_dokter), Planning Time 0.181 ms, Execution Time 0.113 ms.
+
+--- Langkah 3: Aktifkan kembali hash join dan merge join ---
+SET enable_hashjoin = ON;
+SET enable_mergejoin = ON;
+
+[Catatan: modul menyebut "set kembali menjadi ON". Perintah di atas
+disusun dari instruksi tersebut.]
+
+Jika kueri di atas tidak dijalankan, PostgreSQL akan memilih metode
+dengan cost paling minimum.
+
+4.2.2 Sort-merge join
+Sort-merge join bekerja dalam dua tahap: sorting dan merging. Cocok
+untuk dataset besar jika indeks tidak tersedia, efektif jika kedua
+tabel sudah terurut pada kolom join, dan digunakan jika hash join tidak
+optimal (misalnya tabel tidak muat di memori).
+
+--- Langkah 1: Jalankan analisis sort-merge join ---
+EXPLAIN ANALYZE
+SELECT pasien.nama AS Nama_Pasien, dokter.nama AS Nama_Dokter, dokter.spesiali[...]
+FROM pasien
+JOIN dokter ON pasien.id_dokter = dokter.id
+ORDER BY pasien.id_dokter, dokter.id;
+
+[PERHATIAN: baris SELECT terpotong seperti pada nested loop join. Kolom
+lanjutan tidak terbaca dan perlu dilengkapi. Kueri ini juga bergantung
+pada kolom pasien.id_dokter.]
+
+ORDER BY memastikan kedua tabel diurutkan berdasarkan kolom yang
+digunakan dalam join.
+
+Hasil pada modul (gambar 10): Merge Join, Merge Cond (pasien.id_dokter =
+dokter.id), Sort pada pasien (Sort Key pasien.id_dokter, quicksort,
+Memory 25kB) dan Sort pada dokter (Sort Key dokter.id, quicksort,
+Memory 25kB), Planning Time 0.110 ms, Execution Time 0.065 ms.
+
+
+--------------------------------------------------------------
+5. CATATAN TERPISAH (KESALAHAN ATAU KEKURANGAN MODUL)
+--------------------------------------------------------------
+Catatan ini TIDAK mengubah kueri di atas. Kueri disalin sesuai modul.
+
+a. Kolom id_dokter tidak ada pada tabel pasien. Tabel pasien di modul
+   hanya memiliki id, nama, umur, alamat, dan jenis_kelamin. INSERT ke
+   pasien dengan kolom id_dokter akan error, dan JOIN pada pasien.id_dokter
+   juga akan gagal. Gambar 9 dan 10 memperlihatkan rows=30 pada pasien,
+   yang menunjukkan bahwa tabel yang dipakai saat percobaan kemungkinan
+   memiliki kolom id_dokter. Perlu dikonfirmasi: (1) tambahkan kolom
+   id_dokter INT REFERENCES dokter(id) pada tabel pasien, atau (2) sesuaikan
+   relasi lain yang dimaksud modul.
+
+b. Baris SELECT pada dua kueri EXPLAIN ANALYZE JOIN terpotong di
+   "dokter.spesiali". Kolom lanjutan tidak terbaca.
+
+c. Kontradiksi pada seleksi dengan indeks: teks modul menyatakan
+   eksekusi dengan indeks lebih lama, sedangkan gambar 7 dan 8 mencatat
+   0.032 ms (tanpa indeks) dan 0.024 ms (dengan indeks). Hasil nyata
+   pada komputer praktikan dapat berbeda.
+
+d. Nama skema: teks modul menyebut rumah_sakit, tetapi gambar 4 masih
+   menampilkan skema perpustakaan dari modul sebelumnya.
+
+e. Teks modul "klik kanan pada klinik" seharusnya klik kanan pada skema
+   rumah_sakit.
+
+f. Perintah SET enable_seqscan, enable_hashjoin, dan enable_mergejoin
+   bersifat per sesi. Jika DBeaver dipakai ulang pada koneksi lain, status
+   pengaturan dapat berbeda.
+
+g. Modul tidak menyebut perintah SET ... = ON secara eksplisit; perintah
+   pada bagian 4.1.2 Langkah 4 dan 4.2.1 Langkah 3 disusun dari instruksi
+   teks.
+
+h. Modul tidak menjelaskan kapan indeks indx_umur dihapus. Indeks ini
+   tetap ada di tabel pasien sampai dihapus secara manual.
+
+
+--------------------------------------------------------------
+6. RINGKASAN URUTAN PRAKTIKUM
+--------------------------------------------------------------
+1.  Koneksi PostgreSQL ke DBeaver.
+2.  Buat skema rumah_sakit dan buka SQL Editor di skema tersebut.
+3.  Buat tabel pasien, dokter, dan rawat_inap.
+4.  Refresh dan periksa tabel.
+5.  Isi data: pasien (lihat catatan a), dokter, rawat_inap.
+6.  Seleksi sederhana: SELECT dan EXPLAIN ANALYZE tanpa indeks.
+7.  Buat indeks indx_umur, nonaktifkan seqscan, EXPLAIN ANALYZE dengan
+    indeks, lalu aktifkan kembali seqscan.
+8.  Nonaktifkan hash join dan merge join, lalu EXPLAIN ANALYZE nested
+    loop join.
+9.  Aktifkan kembali hash join dan merge join.
+10. EXPLAIN ANALYZE sort-merge join dengan ORDER BY.
+
+==============================================================
+AKHIR DOKUMEN MODUL 4
+==============================================================

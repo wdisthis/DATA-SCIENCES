@@ -1,0 +1,308 @@
+==============================================================
+MODUL 10 - GRAPH DATABASE DENGAN NEO4J (MATERI TAMBAHAN)
+Teknologi Basis Data
+==============================================================
+
+SUMBER MATERI
+--------------------------------------------------------------
+Dokumen ini disusun dari contoh query yang dikirim asisten praktikum
+melalui WhatsApp. Modul resmi tidak tersedia. Bagian yang berasal
+dari contoh asisten diberi tanda [DARI ASISTEN]. Bagian penjelasan
+tambahan diberi tanda [TAMBAHAN].
+
+Tools yang disarankan:
+  - Neo4j Desktop (atau Neo4j Server) + Neo4j Browser
+  - Bahasa query: Cypher (BUKAN SQL)
+
+Tujuan:
+  a. Memahami konsep graph database: node, label, properties, relationship.
+  b. Membuat data graf sederhana dengan Cypher.
+  c. Menjalankan query pola (pattern) untuk mencari pertemanan dan minat.
+
+
+--------------------------------------------------------------
+1. KONSEP DASAR [TAMBAHAN]
+--------------------------------------------------------------
+Pada basis data relasional (SQL), data disimpan dalam tabel dan
+hubungan dibuat lewat foreign key. Pada graph database (Neo4j), data
+disimpan sebagai graf:
+
+  Istilah        Arti                          Contoh pada materi ini
+  -------------  ----------------------------  ------------------------------
+  Node           objek/entitas                 orang (Budi), minat (Data Science)
+  Label          jenis/kategori node           :User, :Interest
+  Property       data (pasangan kunci-nilai)   name: 'Budi', age: 21
+  Relationship   hubungan antar node           [:FRIEND], [:LIKES]
+  Arah           relasi punya arah dari A ke B (A)-[:FRIEND]->(B)
+
+Padanan kasar dengan SQL:
+  - node      ~ satu baris di tabel
+  - label     ~ nama tabel
+  - property  ~ kolom
+  - relasi    ~ join yang sudah "disimpan" langsung di data (tanpa JOIN)
+
+Keunggulan graf: menelusuri hubungan (teman dari teman, dst.) tidak
+perlu JOIN berulang. Cukup menulis pola/jalur.
+
+
+--------------------------------------------------------------
+2. PERSIAPAN [TAMBAHAN]
+--------------------------------------------------------------
+Langkah umum (nama menu bisa berbeda antar versi):
+  1) Buka Neo4j Desktop.
+  2) Buat Project baru, lalu tambahkan database "Local DBMS".
+  3) Atur password untuk user 'neo4j' saat pertama kali.
+  4) Klik Start pada database.
+  5) Klik Open untuk membuka Neo4j Browser.
+  6) Ketik query Cypher di kotak perintah di bagian atas, lalu jalankan.
+
+Catatan menjalankan beberapa query sekaligus:
+  - Setiap blok query dipisahkan tanda ';' jika dijalankan bersama.
+  - Jalankan blok query satu per satu jika ragu.
+
+
+--------------------------------------------------------------
+3. LANGKAH 1 - MEMBUAT NODE USER [DARI ASISTEN]
+--------------------------------------------------------------
+Query:
+
+// Membuat Node User
+CREATE (budi:User {name: 'Budi', age: 21}),
+       (siti:User {name: 'Siti', age: 20}),
+       (andi:User {name: 'Andi', age: 22}),
+       (rina:User {name: 'Rina', age: 21})
+
+Penjelasan [TAMBAHAN]:
+  - CREATE         : membuat data baru.
+  - (budi:User ...): membuat node dengan variabel 'budi' dan label User.
+                     Variabel (budi) hanya dipakai selama query ini
+                     berjalan, agar bisa dirujuk pada langkah berikutnya.
+  - {name: ..., age: ...}: properties node.
+  - Tanda koma (,) memisahkan beberapa pola dalam satu CREATE.
+  - Baris diawali '//' adalah komentar dan tidak dijalankan.
+
+Hasil yang diharapkan: 4 node User dibuat.
+
+
+--------------------------------------------------------------
+4. LANGKAH 2 - MEMBUAT NODE INTEREST [DARI ASISTEN]
+--------------------------------------------------------------
+Query:
+
+// Membuat Node Interest
+CREATE (ds:Interest {topic: 'Data Science'}),
+       (foto:Interest {topic: 'Fotografi'}),
+       (game:Interest {topic: 'Gaming'})
+
+Penjelasan [TAMBAHAN]:
+  - Node Interest memakai label berbeda (Interest), sehingga mudah
+    dibedakan dari User.
+  - Properti yang dipakai di sini adalah 'topic', bukan 'name'.
+
+Hasil yang diharapkan: 3 node Interest dibuat.
+
+
+--------------------------------------------------------------
+5. LANGKAH 3 - MENGHUBUNGKAN NODE DENGAN RELASI [DARI ASISTEN]
+--------------------------------------------------------------
+Query:
+
+// Menghubungkan Relasi Pertemanan & Minat
+CREATE (budi)-[:FRIEND]->(siti),
+       (budi)-[:FRIEND]->(andi),
+       (siti)-[:FRIEND]->(rina),
+       (budi)-[:LIKES]->(ds),
+       (andi)-[:LIKES]->(ds),
+       (rina)-[:LIKES]->(ds),
+       (siti)-[:LIKES]->(foto)
+
+Penjelasan [TAMBAHAN]:
+  - (budi)-[:FRIEND]->(siti): membuat relasi bertipe FRIEND dari
+    Budi ke Siti. Tanda panah menunjukkan arah.
+  - Catatan penting: query ini memakai variabel (budi, siti, ds, dst.)
+    dari Langkah 1 dan 2. Variabel hanya hidup di dalam satu query. Jika
+    Langkah 3 dijalankan sebagai query terpisah, variabel tidak dikenal
+    dan query gagal (lihat catatan b di bagian 10). Cara aman: gabungkan
+    Langkah 1, 2, dan 3 menjadi satu query dengan menulis CREATE secara
+    berurutan, atau cari node dulu dengan MATCH lalu buat relasinya.
+  - Dalam data ini, relasi FRIEND hanya satu arah. Contoh: Budi berteman
+    dengan Siti, tetapi tidak ada relasi Siti -> Budi.
+
+Ringkasan relasi:
+  Budi  -FRIEND-> Siti
+  Budi  -FRIEND-> Andi
+  Siti  -FRIEND-> Rina
+  Budi  -LIKES->  Data Science
+  Andi  -LIKES->  Data Science
+  Rina  -LIKES->  Data Science
+  Siti  -LIKES->  Fotografi
+
+Hasil yang diharapkan: 7 relasi dibuat.
+
+
+--------------------------------------------------------------
+6. LANGKAH 4 - MENGAMBIL SEMUA DATA [DARI ASISTEN]
+--------------------------------------------------------------
+Query:
+
+MATCH (n) RETURN n
+
+Penjelasan [TAMBAHAN]:
+  - MATCH (n)  : cocokkan semua node, simpan sebagai variabel n.
+  - RETURN n   : tampilkan node tersebut.
+  - Padanan SQL: SELECT * FROM semua_tabel (tetapi dalam graf).
+
+Yang terlihat di Neo4j Browser:
+  - Graf visual: lingkaran adalah node, garis adalah relasi.
+  - Klik node untuk melihat properties-nya.
+  - Ganti tampilan ke tabel (ikon tabel di panel hasil) untuk melihat
+    properties dalam bentuk daftar.
+
+
+--------------------------------------------------------------
+7. QUERY 1 - TEMAN DARI TEMAN (FRIEND OF A FRIEND) [DARI ASISTEN]
+--------------------------------------------------------------
+Pertanyaan:
+  Siapa saja teman dari temannya Budi yang belum berteman langsung
+  dengan Budi?
+
+Query:
+
+MATCH (budi:User {name: 'Budi'})-[:FRIEND]->(teman)-[:FRIEND]->(rekomendasi)
+WHERE NOT (budi)-[:FRIEND]->(rekomendasi) AND rekomendasi <> budi
+RETURN rekomendasi.name AS RekomendasiTeman
+
+Cara membaca query [TAMBAHAN]:
+  Langkah 1 - MATCH (budi:User {name: 'Budi'})
+              Cari node User bernama Budi.
+  Langkah 2 - -[:FRIEND]->(teman)
+              Dari Budi, ikuti relasi FRIEND ke node 'teman'.
+  Langkah 3 - -[:FRIEND]->(rekomendasi)
+              Dari teman itu, ikuti lagi relasi FRIEND ke 'rekomendasi'.
+              Ini membentuk jalur 2 langkah: Budi -> teman -> rekomendasi.
+  Langkah 4 - WHERE NOT (budi)-[:FRIEND]->(rekomendasi)
+              Buang yang sudah berteman langsung dengan Budi.
+              NOT dengan pola di dalam WHERE memeriksa keberadaan relasi.
+  Langkah 5 - AND rekomendasi <> budi
+              Buang Budi sendiri, karena jalur bisa kembali ke Budi.
+              '<>' berarti 'tidak sama dengan'.
+  Langkah 6 - RETURN rekomendasi.name AS RekomendasiTeman
+              Tampilkan nama, dengan nama kolom hasil RekomendasiTeman.
+
+Hasil yang diharapkan [TAMBAHAN - hasil dihitung dari data di atas]:
+  RekomendasiTeman
+  ----------------
+  Rina
+
+Alasan:
+  - Budi berteman dengan Siti dan Andi.
+  - Siti berteman dengan Rina -> Rina adalah rekomendasi.
+  - Andi tidak punya relasi FRIEND keluar, jadi tidak menghasilkan
+    rekomendasi.
+  - Rina belum berteman langsung dengan Budi -> lolos filter.
+
+
+--------------------------------------------------------------
+8. QUERY 2 - MINAT YANG SAMA [DARI ASISTEN]
+--------------------------------------------------------------
+Pertanyaan:
+  Siapa saja yang memiliki minat yang sama dengan Budi?
+
+Query:
+
+MATCH (budi:User {name: 'Budi'})-[:LIKES]->(hobi)<-[:LIKES]-(orangLain)
+WHERE orangLain <> budi
+RETURN orangLain.name AS Nama, hobi.topic AS HobiSama
+
+Cara membaca query [TAMBAHAN]:
+  - (budi)-[:LIKES]->(hobi) : Budi menyukai sebuah 'hobi'.
+  - (hobi)<-[:LIKES]-(orangLain) : orang lain juga menyukai 'hobi' yang
+    sama. Perhatikan arah panah yang terbalik, yang berarti relasi
+    menunjuk ke hobi dari orang lain.
+  - WHERE orangLain <> budi : buang Budi sendiri.
+  - RETURN: tampilkan nama orang dan topik minat yang sama.
+
+Hasil yang diharapkan [TAMBAHAN]:
+  Nama   HobiSama
+  -----  ------------
+  Andi   Data Science
+  Rina   Data Science
+
+Catatan: Siti tidak muncul, karena Siti menyukai Fotografi, bukan Data
+Science.
+
+
+--------------------------------------------------------------
+9. CARA MEMBACA POLA (PATTERN) [TAMBAHAN]
+--------------------------------------------------------------
+Pola adalah cara menulis bentuk graf di Cypher:
+
+  (n)                  node apa saja
+  (n:User)             node berlabel User
+  (n {name: 'Budi'})   node dengan properti name = 'Budi'
+  -[:FRIEND]->         relasi FRIEND, arah ke kanan
+  <-[:LIKES]-          relasi LIKES, arah ke kiri
+  -[:FRIEND]-          relasi FRIEND, arah tidak dipedulikan
+  -[r:FRIEND]->        simpan relasi ke variabel r (bisa dipakai di RETURN)
+
+Contoh: (a)-[:FRIEND]->(b)-[:FRIEND]->(c) adalah jalur 2 langkah.
+
+
+--------------------------------------------------------------
+10. CATATAN KESALAHAN UMUM [TAMBAHAN]
+--------------------------------------------------------------
+a. Menjalankan CREATE dua kali membuat node dan relasi GANDA.
+   Solusi: hapus data dulu dengan
+       MATCH (n) DETACH DELETE n
+   lalu jalankan ulang. Untuk pembuatan yang aman diulang, gunakan
+   MERGE (bukan CREATE). Contoh: MERGE (budi:User {name: 'Budi'})
+
+b. Variabel tidak dikenal (Unknown variable): Langkah 3 memakai budi,
+   siti, dst. Jalankan Langkah 1 dan 2 di query yang sama, atau cari
+   node dulu dengan MATCH.
+
+c. Arah panah salah: jika hasil kosong, periksa arah panah. FRIEND di
+   data ini searah. Coba bandingkan dengan (a)-[:FRIEND]-(b) (tanpa arah).
+
+d. Nama property case-sensitive: 'name' berbeda dengan 'Name'.
+
+e. Typo label atau tipe relasi: :User dan :user adalah dua hal berbeda.
+
+f. Perbandingan string harus memakai tanda kutip tunggal atau ganda
+   yang konsisten: {name: 'Budi'}.
+
+
+--------------------------------------------------------------
+11. LATIHAN TAMBAHAN [TAMBAHAN - OPSIONAL]
+--------------------------------------------------------------
+Gunakan materi di atas. Ini bukan bagian dari contoh asisten.
+
+  1. Tampilkan semua User yang berumur lebih dari 20 tahun.
+     Petunjuk: MATCH (u:User) WHERE u.age > 20 RETURN u.name, u.age
+
+  2. Hitung jumlah teman langsung setiap User.
+     Petunjuk: MATCH (u:User)-[:FRIEND]->(t) RETURN u.name, count(t)
+
+  3. Siapa saja yang menyukai 'Data Science'?
+     Petunjuk: MATCH (u)-[:LIKES]->(i:Interest {topic: 'Data Science'}) RETURN u.name
+
+  4. Tambahkan minat 'Gaming' ke Rina lalu tampilkan semua minat Rina.
+     Petunjuk: gunakan MATCH untuk mencari Rina dan game, lalu CREATE
+     relasi LIKES. Tampilkan dengan MATCH (r:User {name: 'Rina'})-[:LIKES]->(i) RETURN i.topic
+
+  5. Temukan jalur terpendek antara Budi dan Rina.
+     Petunjuk: cari Cypher shortestPath(). Ini materi lanjutan.
+
+
+--------------------------------------------------------------
+12. RINGKASAN
+--------------------------------------------------------------
+  - CREATE membuat node dan relasi. MATCH mencari. RETURN menampilkan.
+  - WHERE menyaring hasil. NOT dan <> adalah alat penyaring yang sering dipakai.
+  - Pola (pattern) adalah inti Cypher: tulis bentuk graf yang dicari.
+  - Query 1 mencari teman dari teman yang belum berteman langsung.
+  - Query 2 mencari orang dengan minat yang sama.
+
+==============================================================
+AKHIR MATERI MODUL 10
+==============================================================

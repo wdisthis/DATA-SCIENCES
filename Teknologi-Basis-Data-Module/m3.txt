@@ -1,0 +1,357 @@
+==============================================================
+MODUL 3 - INDEX TUNING
+SD3203 - Teknologi Basis Data
+Program Studi Sains Data, Fakultas Sains, Institut Teknologi Sumatera (2025)
+==============================================================
+
+DBMS      : MySQL/MariaDB (paket XAMPP)
+Antarmuka : phpMyAdmin (http://localhost/phpmyadmin)
+Database  : praktikum_index
+
+
+--------------------------------------------------------------
+1. TUJUAN PRAKTIKUM
+--------------------------------------------------------------
+a. Memahami konsep indexing dan cara indeks meningkatkan kinerja query.
+b. Mempraktikkan pembuatan, penggunaan, dan penghapusan indeks pada
+   MySQL menggunakan XAMPP.
+c. Menganalisis dan mengoptimalkan query dengan menambah atau menghapus
+   indeks yang sesuai.
+
+
+--------------------------------------------------------------
+2. KONSEP DASAR (RINGKAS)
+--------------------------------------------------------------
+2.1 Indeks adalah struktur data untuk mempercepat pencarian data dan
+    meningkatkan kinerja query. Cara kerjanya mirip daftar isi buku.
+
+2.2 Komponen indeks:
+    - Index key: nilai kolom yang diindeks.
+    - Pointer: referensi ke baris data pada tabel.
+
+2.3 Tipe indeks:
+    - Ordered index: kunci disimpan terurut (ascending/descending).
+    - Hash index: memetakan kunci dengan fungsi hash ke bucket; cocok
+      untuk pencarian exact match.
+
+2.4 Manfaat: mempercepat akses data, mempercepat pencarian, pengurutan,
+    dan pengelompokan, serta mengurangi operasi I/O.
+
+2.5 Jenis indeks di MySQL:
+    - Clustered: mengubah urutan fisik data sesuai indeks; hanya satu
+      per tabel.
+    - Nonclustered: tidak mengubah urutan fisik data, tetapi membuat
+      struktur terpisah yang menyimpan referensi ke baris.
+
+2.6 Indeks dibutuhkan pada kolom yang dipakai di:
+    - klausa WHERE
+    - klausa ORDER BY dan GROUP BY
+    - fungsi agregat seperti MAX dan MIN
+    - operasi JOIN
+
+2.7 Indeks tidak dibutuhkan pada:
+    - tabel kecil
+    - kolom kardinalitas rendah (nilai sering berulang, misalnya jenis
+      kelamin)
+    - tabel dengan operasi write yang sering, karena INSERT, UPDATE, dan
+      DELETE harus memperbarui indeks
+
+2.8 Aturan: indeks kolom yang sering dicari; hindari indeks berlebihan;
+    gunakan indeks unik untuk kolom bernilai unik.
+
+
+--------------------------------------------------------------
+3. PERSIAPAN DAN INSTALASI XAMPP (WINDOWS)
+--------------------------------------------------------------
+Unduh XAMPP dari situs resmi: https://www.apachefriends.org
+Panduan FAQ resmi:
+  - Linux : https://www.apachefriends.org/faq_linux.html
+  - Windows: https://www.apachefriends.org/faq_windows.html
+  - OS X  : https://www.apachefriends.org/faq_osx.html
+
+Langkah instalasi:
+  3.1 Jalankan installer XAMPP yang sudah diunduh.
+  3.2 Pilih komponen yang dibutuhkan: Apache, MySQL, dan phpMyAdmin.
+      (Gambar modul: pada bagian Server, centang Apache dan MySQL;
+      pada Program Languages, centang phpMyAdmin dan PHP.)
+  3.3 Tentukan lokasi instalasi, direkomendasikan C:\xampp.
+  3.4 Klik Next pada layar Language (pilih English), lalu klik Next
+      pada layar Bitnami for XAMPP. Kosongkan kotak "Learn more about
+      Bitnami for XAMPP" bila muncul.
+  3.5 Klik Next pada layar Ready to Install, lalu tunggu proses
+      Installing hingga selesai.
+  3.6 Jika Windows Defender Firewall menampilkan peringatan untuk
+      Apache HTTP Server, centang "Private networks" lalu klik
+      Allow access.
+  3.7 Pada layar Complete, centang "Do you want to start the Control
+      Panel now?" lalu klik Finish.
+  3.8 Di XAMPP Control Panel, klik Start pada Apache dan MySQL untuk
+      pertama kali.
+
+
+--------------------------------------------------------------
+4. LATIHAN PRAKTIKUM
+--------------------------------------------------------------
+Skenario: Anda adalah Database Administrator (DBA) di perusahaan
+XYZ Corp. Database karyawan perlu dioptimasi untuk meningkatkan kinerja
+query. Lakukan tugas index tuning berikut.
+
+Data awal karyawan (tersimpan di Langkah 5 bagian 4.1):
+  emp_id | emp_name      | emp_SSN     | emp_department | emp_salary | emp_join_date
+  1      | John Doe      | 123-45-6789 | HR             | 50000.00   | 2020-01-15
+  2      | Jane Smith    | 987-65-4321 | IT             | 60000.00   | 2019-05-20
+  3      | Alice Johnson | 456-78-9123 | Finance        | 55000.00   | 2021-03-10
+  4      | Bob Brown     | 321-54-9876 | IT             | 62000.00   | 2018-11-30
+
+
+4.1 PERSIAPAN DATABASE
+
+--- Langkah 1: Jalankan Apache dan MySQL di XAMPP ---
+  1) Buka XAMPP Control Panel.
+  2) Klik tombol Start pada layanan Apache dan MySQL.
+  3) Pastikan status kedua layanan menjadi "Running" dan berwarna hijau.
+
+--- Langkah 2: Akses phpMyAdmin ---
+  1) Buka browser web (Chrome, Firefox, Edge, dll.).
+  2) Ketik http://localhost/phpmyadmin di address bar, lalu tekan Enter.
+  3) Halaman utama phpMyAdmin akan menampilkan daftar database.
+
+--- Langkah 3: Buat database baru ---
+  1) Di halaman utama phpMyAdmin, klik tab Databases.
+  2) Isi nama database praktikum_index pada kolom "Create database".
+  3) Klik tombol Create.
+  4) Setelah berhasil, klik praktikum_index pada daftar di sebelah kiri.
+
+--- Langkah 4: Buat tabel Employees ---
+  1) Pilih database praktikum_index dari sidebar kiri.
+  2) Klik tab SQL di bagian atas.
+  3) Masukkan kueri berikut ke kotak SQL:
+
+USE praktikum_index;
+
+CREATE TABLE Employees (
+    emp_id INT PRIMARY KEY AUTO_INCREMENT,
+    emp_name VARCHAR(100),
+    emp_SSN VARCHAR(11) UNIQUE,
+    emp_department VARCHAR(50),
+    emp_salary DECIMAL(10, 2),
+    emp_join_date DATE
+);
+
+  4) Klik tombol Go.
+  Struktur tabel Employees akan terbentuk dengan kolom emp_id, emp_name,
+  emp_SSN, emp_department, emp_salary, dan emp_join_date.
+
+--- Langkah 5: Masukkan data ke tabel Employees ---
+  1) Pilih database praktikum_index dari sidebar kiri.
+  2) Klik tab SQL.
+  3) Masukkan kueri berikut:
+
+INSERT INTO Employees (emp_name, emp_SSN, emp_department, emp_salary, emp_join_date)
+VALUES
+('John Doe', '123-45-6789', 'HR', 50000.00, '2020-01-15'),
+('Jane Smith', '987-65-4321', 'IT', 60000.00, '2019-05-20'),
+('Alice Johnson', '456-78-9123', 'Finance', 55000.00, '2021-03-10'),
+('Bob Brown', '321-54-9876', 'IT', 62000.00, '2018-11-30');
+
+  4) Klik Go.
+
+
+4.2 MEMBUAT DAN MENGGUNAKAN INDEKS
+
+a. MEMBUAT INDEKS
+
+--- Langkah 1: Indeks pada kolom emp_SSN ---
+Kolom emp_SSN sudah memiliki constraint UNIQUE yang otomatis membuat
+indeks unik. Indeks tetap dapat dibuat secara manual:
+
+CREATE INDEX idx_emp_ssn ON Employees(emp_SSN);
+
+  - CREATE INDEX: perintah untuk membuat indeks.
+  - idx_emp_ssn: nama indeks yang dibuat.
+  - Employees(emp_SSN): indeks dibuat pada kolom emp_SSN di tabel
+    Employees.
+
+--- Langkah 2: Indeks pada kolom yang sering dipakai di klausa WHERE ---
+Buat indeks nonclustered pada kolom emp_department untuk mempercepat
+pencarian berdasarkan departemen:
+
+CREATE INDEX idx_emp_department ON Employees(emp_department);
+
+[Catatan: modul menyebut indeks ini "nonclustered". Di InnoDB, indeks
+clustered adalah PRIMARY KEY; indeks sekunder seperti ini termasuk
+nonclustered.]
+
+--- Langkah 3: Indeks pada kolom yang dipakai di ORDER BY ---
+Buat indeks pada kolom emp_join_date untuk mempercepat query yang
+melibatkan rentang tanggal dan pengurutan:
+
+CREATE INDEX idx_emp_join_date ON Employees(emp_join_date);
+
+--- Langkah 4: Verifikasi indeks ---
+Jalankan kueri berikut untuk melihat indeks yang telah dibuat:
+
+SHOW INDEX FROM Employees;
+
+Hasil SHOW INDEX menampilkan kolom Key_name, Column_name, Non_unique,
+dan Cardinality. Indeks yang tampil pada tabel Employees setelah
+langkah di atas: PRIMARY (emp_id), emp_SSN (dibuat otomatis oleh
+UNIQUE), idx_emp_ssn, idx_emp_department, dan idx_emp_join_date.
+
+
+b. MENGGUNAKAN INDEKS
+Setelah indeks dibuat, DBMS secara otomatis menggunakannya untuk
+mempercepat query yang melibatkan kolom yang diindeks.
+
+--- Langkah 1: Query dengan klausa WHERE ---
+DBMS akan menggunakan idx_emp_department untuk mempercepat pencarian di
+kolom emp_department.
+
+SELECT * FROM Employees WHERE emp_department = 'IT';
+
+--- Langkah 2: Query dengan klausa ORDER BY ---
+DBMS akan menggunakan idx_emp_join_date untuk mempercepat pengurutan
+berdasarkan emp_join_date.
+
+SELECT * FROM Employees ORDER BY emp_join_date DESC;
+
+
+4.3 MENGOPTIMALKAN QUERY DENGAN INDEKS
+
+--- Langkah 1: Query tanpa indeks ---
+Jalankan kueri berikut tanpa indeks, lalu catat waktu eksekusinya.
+Waktu eksekusi ditampilkan pada pesan hasil di atas tabel hasil
+(contoh tampilan pada modul: "Query took 0.0005 seconds").
+
+SELECT * FROM Employees WHERE emp_department = 'IT';
+
+[Catatan: sesuai urutan modul, indeks idx_emp_department sudah dibuat
+pada bagian 4.2. Untuk memperoleh kondisi "tanpa indeks", hapus
+indeks tersebut terlebih dahulu dengan perintah pada bagian 4.4,
+lalu jalankan kueri ini.]
+
+--- Langkah 2: Query dengan indeks ---
+Jalankan kueri yang sama setelah indeks dibuat pada kolom emp_department:
+
+SELECT * FROM Employees WHERE emp_department = 'IT';
+
+Bandingkan waktu eksekusi sebelum dan sesudah indeks dibuat. Waktu
+eksekusi seharusnya lebih cepat setelah indeks dibuat.
+
+[Catatan: kueri ini sama dengan kueri pada langkah sebelumnya. Hasil
+perbandingan bergantung pada pembuatan atau penghapusan indeks
+idx_emp_department; modul tidak menyebut urutan penghapusan secara
+eksplisit.]
+
+--- Langkah 3: Optimalkan query dengan klausa JOIN ---
+Buat tabel Departments, isi datanya, lalu gabungkan dengan Employees:
+
+CREATE TABLE Departments (
+    dept_id INT PRIMARY KEY AUTO_INCREMENT,
+    dept_name VARCHAR(50)
+);
+
+INSERT INTO Departments (dept_name)
+VALUES ('HR'), ('IT'), ('Finance');
+
+SELECT e.emp_name, d.dept_name
+FROM Employees e
+JOIN Departments d ON e.emp_department = d.dept_name;
+
+
+4.4 MENGHAPUS INDEKS YANG TIDAK DIPERLUKAN
+
+Alasan menghapus indeks:
+  - Indeks tidak digunakan dalam kueri apa pun; menghapusnya
+    menghemat ruang penyimpanan.
+  - Indeks memperlambat operasi INSERT, UPDATE, dan DELETE karena
+    indeks harus diperbarui setiap kali data berubah.
+  - Terlalu banyak indeks pada tabel dapat menurunkan kinerja database
+    secara keseluruhan.
+
+--- Langkah 1: Hapus indeks ---
+Misalnya indeks idx_emp_department pada tabel Employees dihapus:
+
+DROP INDEX idx_emp_department ON Employees;
+
+  - DROP INDEX: perintah untuk menghapus indeks.
+  - idx_emp_department: nama indeks yang dihapus.
+  - Employees: tabel tempat indeks berada.
+
+--- Langkah 2: Verifikasi penghapusan indeks ---
+SHOW INDEX FROM Employees;
+
+Setelah penghapusan, idx_emp_department tidak lagi tercantum.
+
+
+4.5 ANALISIS DAN TUNING INDEKS
+
+a. Gunakan EXPLAIN untuk menganalisis kueri:
+
+EXPLAIN SELECT * FROM Employees WHERE emp_department = 'IT';
+
+Hasil EXPLAIN menunjukkan:
+  - type         : jenis akses data. ALL berarti full table scan;
+                   ref berarti menggunakan indeks.
+  - possible_keys: indeks yang mungkin digunakan.
+  - key          : indeks yang benar-benar digunakan.
+  - rows         : perkiraan jumlah baris yang dipindai.
+
+b. Optimalkan indeks berdasarkan analisis:
+  - Jika indeks tidak digunakan (key kosong atau type = ALL): tambahkan
+    indeks baru atau ubah indeks yang ada.
+  - Jika kueri masih lambat meskipun indeks digunakan:
+      * tambahkan indeks pada kolom lain yang sering dipakai dalam kueri,
+      * hapus indeks yang tidak diperlukan,
+      * ubah struktur tabel atau kueri agar indeks termanfaatkan lebih baik.
+
+
+--------------------------------------------------------------
+5. CATATAN TERPISAH (KESALAHAN ATAU KEKURANGAN MODUL)
+--------------------------------------------------------------
+Catatan ini TIDAK mengubah kueri di atas. Kueri disalin sesuai modul.
+
+a. Indeks ganda pada emp_SSN: kolom emp_SSN sudah memiliki indeks dari
+   constraint UNIQUE (bernama emp_SSN). Langkah 4.2 Langkah 1 membuat
+   indeks tambahan idx_emp_ssn pada kolom yang sama, sehingga terdapat
+   dua indeks untuk kolom ini. Modul menyebut indeks tersebut dibuat
+   "secara manual" tanpa menjelaskan dampak redundansinya.
+
+b. Urutan modul bertentangan: indeks idx_emp_department dibuat pada
+   4.2, lalu 4.3 Langkah 1 meminta kueri "tanpa indeks". Modul tidak
+   menyebut bahwa indeks harus dihapus terlebih dahulu.
+
+c. Penggunaan istilah "nonclustered" pada 4.2 Langkah 2 perlu
+   diperhatikan: pada InnoDB, indeks clustered adalah PRIMARY KEY.
+
+d. Modul tidak menyertakan hasil EXPLAIN atau waktu eksekusi yang
+   dijadikan acuan. Nilai waktu hanya berasal dari tampilan contoh
+   (0.0005 detik) pada gambar modul.
+
+e. Pada tampilan contoh phpMyAdmin di modul, tabel Employees sempat
+   memiliki indeks idx_emp_ssn dan emp_SSN. Ini konsisten dengan
+   catatan a.
+
+f. Bagian 3 (instalasi) menggunakan tangkapan layar Windows. Langkah
+   instalasi di sini disusun ulang dari tampilan tersebut.
+
+
+--------------------------------------------------------------
+6. RINGKASAN URUTAN PRAKTIKUM
+--------------------------------------------------------------
+1.  Instal XAMPP (Apache, MySQL, phpMyAdmin) dan jalankan Control Panel.
+2.  Start Apache dan MySQL hingga berstatus Running (hijau).
+3.  Buka http://localhost/phpmyadmin.
+4.  Buat database praktikum_index.
+5.  Buat tabel Employees.
+6.  Isi data Employees.
+7.  Buat indeks: idx_emp_ssn, idx_emp_department, idx_emp_join_date.
+8.  Verifikasi dengan SHOW INDEX.
+9.  Jalankan kueri WHERE dan ORDER BY, lalu catat waktu eksekusi.
+10. Buat tabel Departments, isi data, dan jalankan JOIN.
+11. Hapus indeks dengan DROP INDEX, lalu verifikasi.
+12. Analisis kueri dengan EXPLAIN dan tuning indeks.
+
+==============================================================
+AKHIR DOKUMEN MODUL 3
+==============================================================

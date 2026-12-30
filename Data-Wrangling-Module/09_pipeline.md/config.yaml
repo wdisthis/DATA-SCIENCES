@@ -1,0 +1,86 @@
+# Konfigurasi pipeline Lapak Sumatera -- Modul 9.
+# Jalur data_mentah dan sumber_opsional relatif terhadap akar workspace (folder
+# leluhur terdekat yang memuat data/raw/); keluaran relatif terhadap folder berkas ini.
+versi_konfigurasi: 1
+seed: 2026
+
+jalur:
+  data_mentah: data/raw
+  keluaran: keluaran
+
+sumber_opsional:
+  toko_m07: data/acuan/toko_m07.parquet
+
+# Langkah yang aktif. Urutan jalan dihitung dari ketergantungan, bukan dari urutan daftar ini.
+# Lingkup penuh: `pelanggan` dan `ringkasan` aktif (Tugas Individu).
+langkah: [ekstrak, validasi_masuk, produk, transaksi, deduplikasi, pelanggan, pesanan, mart, ringkasan, validasi_keluar, muat]
+
+# Urutan langkah pembersihan transaksi (K-09-001): format dan koreksi nilai SEBELUM imputasi.
+# Urutan modul 2-4 apa adanya: [imputasi_ongkir, koreksi_nilai, format, total_bayar]
+urutan_bersihkan: [format, koreksi_nilai, imputasi_ongkir, total_bayar]
+
+masa_operasi:
+  awal: "2025-01-01 00:00:00"
+  akhir: "2026-06-30 23:59:59"
+
+pola_id_salinan: 'LS-\d{4}-9\d{5}'
+
+penanda:
+  tanggal_lahir: "1900-01-01"
+
+ambang:
+  rasio_harga_salah: 100        # harga_satuan / harga katalog (K-03-001)
+  grosir_minimum: 50            # unit (K-03-005)
+  kelipatan_ongkir: 500         # rupiah (K-02-002)
+  selisih_total: 10000          # rupiah (K-04-007)
+  toleransi_rupiah: 1
+  jaro_winkler_nama: 0.85       # web-web, nomor HP sama (K-04-011)
+  jaro_winkler_nama_sekota: 0.9 # web-aplikasi tingkat 3 (K-04-012)
+
+kota_layanan:
+  Banda Aceh: Aceh
+  Medan: Sumatera Utara
+  Padang: Sumatera Barat
+  Pekanbaru: Riau
+  Jambi: Jambi
+  Palembang: Sumatera Selatan
+  Bengkulu: Bengkulu
+  Bandar Lampung: Lampung
+  Pangkalpinang: Kepulauan Bangka Belitung
+  Batam: Kepulauan Riau
+
+kategori_bayar: [E-Wallet, Transfer Bank, COD, Kartu Kredit, Paylater]
+
+# Penulisan yang tidak dapat dipetakan otomatis (huruf dan spasi) dan diputuskan dengan
+# pengetahuan domain. Nilai di luar daftar ini menghentikan pipeline.
+peta_khusus:
+  metode_bayar:
+    EWALLET: E-Wallet
+    OVO: E-Wallet
+    GoPay: E-Wallet
+    transfer: Transfer Bank
+    Bayar di Tempat: COD
+    CC: Kartu Kredit
+  kota:
+    Plg: Palembang
+    B. Lampung: Bandar Lampung
+  provinsi:
+    NAD: Aceh
+    Sumut: Sumatera Utara
+    Sumatra Utara: Sumatera Utara
+    Sumbar: Sumatera Barat
+    Sumsel: Sumatera Selatan
+    Babel: Kepulauan Bangka Belitung
+    Kepri: Kepulauan Riau
+  perlu_pendingin: {"Ya": true, "Y": true, "1": true, "Tidak": false, "T": false, "0": false}
+  jenis_kelamin: {"L": L, "l": L, "Laki-laki": L, "M": L, "male": L,
+                  "P": P, "p": P, "Perempuan": P, "F": P, "female": P, "": ""}
+
+# Uji regresi (Bagian C): keluaran pipeline vs keluaran acuan Modul 4 dan 6. Jalur acuan
+# relatif terhadap akar workspace; acuan yang tidak ada dilaporkan "lewat", bukan galat.
+regresi:
+  - {tabel: transaksi, hasil: antara/transaksi_m09.parquet, acuan: data/acuan/transaksi_m04.parquet, kunci: [id_pesanan, baris_ke]}
+  - {tabel: produk, hasil: antara/produk_m09.parquet, acuan: data/acuan/produk_m04.parquet, kunci: [kode_produk]}
+  - {tabel: pesanan, hasil: antara/pesanan_m09.parquet, acuan: data/acuan/pesanan_m06.parquet, kunci: [id_pesanan]}
+  - {tabel: akun, hasil: antara/akun_m09.parquet, acuan: data/acuan/pelanggan_m04.parquet, kunci: [id_pelanggan]}
+  - {tabel: ringkasan_bulanan, hasil: mart/ringkasan_bulanan.parquet, acuan: data/acuan/ringkasan_bulanan_m06.parquet, kunci: [bulan, provinsi, kategori, metrik]}
